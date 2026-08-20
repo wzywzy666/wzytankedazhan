@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>水墨科幻·坦克大战</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      touch-action: none;
+      overscroll-behavior: none;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: fixed;
+      inset: 0;
+    }
+
+    body {
+      font-family: 'Noto Serif SC', 'KaiTi', 'STKaiti', serif;
+      background: #0d0d1a;
+      color: #f0ead6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #gameContainer {
+      position: relative;
+      touch-action: none;
+      /* 自适应尺寸由 JS fitContainer() 设置，保持 3:2 内部画布比例 */
+    }
+
+    #gameCanvas {
+      display: block;
+      background: #f0ead6;
+      box-shadow: 0 0 40px rgba(212, 168, 67, 0.15);
+      cursor: crosshair;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ===== 开始界面 ===== */
+    #menuOverlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #1a1a2e 0%, #0d0d1a 100%);
+      z-index: 10;
+      transition: opacity 0.6s ease;
+    }
+
+    #menuOverlay h1 {
+      font-size: 64px;
+      color: #d4a843;
+      text-shadow: 0 0 30px rgba(212, 168, 67, 0.3);
+      letter-spacing: 12px;
+      margin-bottom: 8px;
+    }
+
+    #menuOverlay .subtitle {
+      font-size: 18px;
+      color: #8b8b8b;
+      letter-spacing: 4px;
+      margin-bottom: 60px;
+    }
+
+    .btn {
+      padding: 12px 40px;
+      font-family: inherit;
+      font-size: 18px;
+      border: 1px solid #d4a843;
+      background: transparent;
+      color: #d4a843;
+      cursor: pointer;
+      margin: 6px 0;
+      transition: all 0.3s;
+      letter-spacing: 2px;
+      min-width: 200px;
+    }
+
+    .btn:hover {
+      background: rgba(212, 168, 67, 0.15);
+      box-shadow: 0 0 20px rgba(212, 168, 67, 0.2);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, rgba(212, 168, 67, 0.2), rgba(184, 134, 11, 0.1));
+      color: #f0ead6;
+    }
+
+    /* ===== HUD ===== */
+    #hudOverlay {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      padding: 6px clamp(10px, 2vmin, 20px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 5;
+      pointer-events: none;
+      font-size: clamp(11px, 2.2vmin, 16px);
+    }
+
+    .hud-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-label { color: #8b8b8b; font-size: clamp(9px, 1.8vmin, 13px); }
+    .hud-value { color: #d4a843; font-weight: bold; }
+
+    #livesDisplay { color: #d4a843; font-size: clamp(14px, 2.6vmin, 18px); letter-spacing: 3px; }
+    #pauseBtn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(26, 26, 46, 0.6);
+      border: 1px solid #8b8b8b;
+      color: #f0ead6;
+      padding: 3px clamp(8px, 1.6vmin, 12px);
+      border-radius: 4px;
+      font-size: clamp(10px, 1.8vmin, 13px);
+      font-family: inherit;
+    }
+
+    #bossHpBar {
+      position: absolute;
+      top: clamp(28px, 6vmin, 40px); left: 50%;
+      transform: translateX(-50%);
+      width: min(400px, 62%);
+      height: clamp(10px, 1.8vmin, 14px);
+      background: rgba(0,0,0,0.5);
+      border: 1px solid #c44b4b;
+      border-radius: 7px;
+      overflow: hidden;
+      display: none;
+      z-index: 5;
+    }
+
+    #bossHpFill {
+      height: 100%;
+      background: linear-gradient(90deg, #c44b4b, #d4a843);
+      transition: width 0.2s;
+      width: 100%;
+    }
+
+    #bossHpLabel {
+      position: absolute;
+      top: clamp(30px, 6.2vmin, 42px); left: 50%;
+      transform: translateX(-50%);
+      color: #c44b4b;
+      font-size: clamp(10px, 1.8vmin, 12px);
+      letter-spacing: 2px;
+      z-index: 6;
+      display: none;
+    }
+
+    /* ===== 结算界面 ===== */
+    #resultOverlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: rgba(13, 13, 26, 0.85);
+      z-index: 10;
+    }
+
+    #resultOverlay h2 {
+      font-size: 72px;
+      margin-bottom: 20px;
+      letter-spacing: 8px;
+    }
+
+    #resultOverlay .result-win { color: #d4a843; text-shadow: 0 0 30px rgba(212,168,67,0.4); }
+    #resultOverlay .result-lose { color: #c44b4b; text-shadow: 0 0 30px rgba(196,75,75,0.4); }
+
+    .result-stats {
+      color: #f0ead6;
+      font-size: 16px;
+      margin-bottom: 30px;
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    /* ===== 玩法说明面板 ===== */
+    #helpOverlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: rgba(13, 13, 26, 0.92);
+      z-index: 20;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    #helpOverlay .help-panel {
+      width: 92%;
+      max-width: 720px;
+      max-height: 88%;
+      overflow-y: auto;
+      background: linear-gradient(135deg, rgba(26,26,46,0.96), rgba(13,13,26,0.96));
+      border: 1px solid rgba(212, 168, 67, 0.5);
+      box-shadow: 0 0 40px rgba(212, 168, 67, 0.15);
+      padding: 28px 32px;
+      color: #f0ead6;
+      font-size: 15px;
+      line-height: 1.85;
+    }
+
+    #helpOverlay h2 {
+      font-size: 30px;
+      color: #d4a843;
+      letter-spacing: 6px;
+      text-align: center;
+      margin-bottom: 18px;
+      border-bottom: 1px solid rgba(212, 168, 67, 0.25);
+      padding-bottom: 10px;
+    }
+
+    #helpOverlay h3 {
+      font-size: 17px;
+      color: #d4a843;
+      margin: 18px 0 6px;
+      letter-spacing: 2px;
+    }
+
+    #helpOverlay .help-section { margin-bottom: 6px; }
+
+    #helpOverlay .key {
+      display: inline-block;
+      min-width: 22px;
+      padding: 1px 8px;
+      margin: 0 3px;
+      border: 1px solid rgba(212, 168, 67, 0.6);
+      border-radius: 4px;
+      color: #d4a843;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    #helpOverlay .tag-shield { color: #6a8bd6; }
+    #helpOverlay .tag-speed  { color: #d4a843; }
+    #helpOverlay .tag-fire   { color: #c44b4b; }
+    #helpOverlay .tag-clear  { color: #cfcfcf; }
+    #helpOverlay .tag-heal   { color: #e8a0a0; }
+
+    #helpCloseBtn {
+      margin-top: 18px;
+    }
+
+    /* ===== 皮肤选择面板 ===== */
+    #skinOverlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, rgba(13,13,26,0.97) 0%, rgba(26,26,46,0.97) 100%);
+      z-index: 12;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    #skinOverlay .skin-panel {
+      width: 760px;
+      max-width: 92vw;
+      text-align: center;
+    }
+    #skinOverlay h2 {
+      font-size: 38px;
+      color: #d4a843;
+      letter-spacing: 10px;
+      margin-bottom: 6px;
+    }
+    #skinOverlay .skin-hint {
+      color: #8b8b9e;
+      font-size: 14px;
+      margin-bottom: 22px;
+    }
+    #skinOverlay .skin-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    #skinOverlay .skin-card {
+      width: 130px;
+      padding: 14px 8px 10px;
+      background: rgba(240,234,214,0.06);
+      border: 1px solid rgba(212,168,67,0.25);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    #skinOverlay .skin-card:hover {
+      border-color: #d4a843;
+      background: rgba(240,234,214,0.12);
+      transform: translateY(-3px);
+    }
+    #skinOverlay .skin-card.selected {
+      border-color: #d4a843;
+      box-shadow: 0 0 18px rgba(212,168,67,0.45);
+      background: rgba(212,168,67,0.12);
+    }
+    #skinOverlay .skin-card.locked {
+      cursor: not-allowed;
+      opacity: 0.5;
+      filter: grayscale(0.6);
+    }
+    #skinOverlay .skin-card.locked:hover {
+      transform: none;
+      border-color: rgba(212,168,67,0.25);
+    }
+    #skinOverlay .skin-card canvas {
+      display: block;
+      margin: 0 auto 8px;
+      background: rgba(240,234,214,0.04);
+      border-radius: 6px;
+    }
+    #skinOverlay .skin-name {
+      color: #f0ead6;
+      font-size: 16px;
+      letter-spacing: 3px;
+      margin-bottom: 4px;
+    }
+    #skinOverlay .skin-status {
+      font-size: 11px;
+      color: #8b8b9e;
+      line-height: 1.4;
+    }
+    #skinOverlay .skin-card.selected .skin-status {
+      color: #d4a843;
+    }
+
+    /* ===== 移动端控制（触屏设备显示）===== */
+    #mobileControls {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 clamp(14px, 3vmin, 24px) clamp(14px, 3vmin, 24px);
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    #joystick {
+      width: 24vmin; height: 24vmin;
+      max-width: 150px; max-height: 150px;
+      border: 2px solid rgba(212, 168, 67, 0.5);
+      border-radius: 50%;
+      position: relative;
+      pointer-events: auto;
+      touch-action: none;
+      background: radial-gradient(circle at 50% 50%, rgba(212,168,67,0.10), rgba(0,0,0,0.28) 70%);
+      backdrop-filter: blur(2px);
+      box-shadow: 0 0 18px rgba(0,0,0,0.4), inset 0 0 24px rgba(212,168,67,0.15);
+    }
+    /* 摇杆内圈刻度 */
+    #joystick::before {
+      content: ''; position: absolute; inset: 18%;
+      border: 1px dashed rgba(212,168,67,0.25);
+      border-radius: 50%;
+    }
+
+    #joystickKnob {
+      width: 32%; height: 32%;
+      background: radial-gradient(circle at 35% 35%, rgba(240,234,214,0.7), rgba(212,168,67,0.55) 60%, rgba(184,134,11,0.4));
+      border: 2px solid #d4a843;
+      border-radius: 50%;
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      transition: top 0.05s, left 0.05s;
+    }
+
+    #fireBtn {
+      width: 18vmin; height: 18vmin;
+      max-width: 110px; max-height: 110px;
+      border: 2px solid #d4a843;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(212,168,67,0.45), rgba(196,75,75,0.35) 70%);
+      color: #f0ead6;
+      font-size: clamp(12px, 3.4vmin, 18px);
+      font-weight: bold;
+      font-family: inherit;
+      letter-spacing: 3px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 0 18px rgba(212,168,67,0.45), inset 0 0 12px rgba(196,75,75,0.3);
+      cursor: pointer;
+    }
+    #fireBtn:active {
+      transform: scale(0.92);
+      box-shadow: 0 0 8px rgba(212,168,67,0.3);
+    }
+
+    /* ★ 触屏设备显示摇杆与开火按钮（无论宽窄）*/
+    @media (hover: none) and (pointer: coarse) {
+      #mobileControls { display: flex; }
+    }
+    /* 兼容：小屏非触屏也保留（部分老旧设备） */
+    @media (max-width: 768px) {
+      #mobileControls { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <canvas id="gameCanvas" width="900" height="600"></canvas>
+
+    <!-- HUD -->
+    <div id="hudOverlay">
+      <div class="hud-item">
+        <button id="pauseBtn">暂停 [P]</button>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">分数</span>
+        <span class="hud-value" id="scoreDisplay">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">关卡</span>
+        <span class="hud-value" id="levelDisplay">1/5</span>
+      </div>
+      <div class="hud-item">
+        <span id="livesDisplay">♥♥♥</span>
+      </div>
+    </div>
+
+    <!-- Boss血条 -->
+    <div id="bossHpLabel">Boss</div>
+    <div id="bossHpBar"><div id="bossHpFill"></div></div>
+
+    <!-- 开始菜单 -->
+    <div id="menuOverlay">
+      <h1>坦克大战</h1>
+      <div class="subtitle">水墨科幻 · 留白意境</div>
+      <button class="btn btn-gold" id="startBtn">开始游戏</button>
+      <button class="btn" id="helpBtn">操作说明</button>
+      <button class="btn" id="skinBtn">坦克皮肤</button>
+    </div>
+
+    <!-- 玩法说明面板 -->
+    <div id="helpOverlay">
+      <div class="help-panel">
+        <h2>玩法说明</h2>
+
+        <h3>一、操作</h3>
+        <div class="help-section">
+          移动：<span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> 或 方向键 <span class="key">↑</span><span class="key">←</span><span class="key">↓</span><span class="key">→</span>，坦克朝移动方向旋转并留下履带墨痕。<br>
+          射击：<span class="key">空格</span> 或 <span class="key">J</span>，朝当前朝向发射金色炮弹。<br>
+          暂停：<span class="key">P</span> 或 <span class="key">Esc</span>，亦可点击右上角“暂停”按钮。<br>
+          移动端：左下虚拟摇杆移动，右下“射击”按钮开火。
+        </div>
+
+        <h3>二、阵营与目标</h3>
+        <div class="help-section">
+          我方：<span style="color:#d4a843">金色折纸坦克</span>（你）+ <span style="color:#2a9d8f">青绿友方坦克</span>（AI 协助）。<br>
+          敌方：4 辆 <span style="color:#2c3e6b">墨蓝折纸坦克</span>，从画面顶部出生，会追击、闪避并瞄准你。<br>
+          胜利条件：消灭全部敌方坦克并击败当关 Boss。<br>
+          失败条件：出生护盾被破后，4 颗墨水 HP 全部耗尽。
+        </div>
+
+        <h3>三、出生护盾</h3>
+        <div class="help-section">
+          每次出生，玩家自带一圈 <span style="color:#d4a843">金色一次性护盾</span>（跟随坦克移动）。<br>
+          护盾从出生一直存在到<strong>第一次被命中</strong>，吸收该次伤害后护盾消失（伴随金色墨晕）。<br>
+          护盾消失后，由头顶 <strong>4 颗墨水</strong>承担伤害：每被一发子弹打中少一颗，并短暂无敌闪烁防连击；4 颗全部打掉即败北。<br>
+          另有“盾”道具可临时再获得一圈护盾环。
+        </div>
+
+        <h3>四、反弹子弹</h3>
+        <div class="help-section">
+          双方炮弹碰到任何墙壁都会反弹，最多反弹 3 次后消散。<br>
+          利用反弹可击中墙后/拐角处的敌人，这是核心操作上限。<br>
+          反弹后的子弹颜色会变淡，注意辨别以免误判。
+        </div>
+
+        <h3>五、地图与障碍</h3>
+        <div class="help-section">
+          战场中央以砖墙拼出 <strong>WZY</strong> 三个字母作为不可摧毁的掩体。<br>
+          下方为砖墙围成的我方基地，底部留有出口，可由此进入战场。<br>
+          所有障碍物均不可摧毁，双方需借助掩体躲避子弹。
+        </div>
+
+        <h3>六、道具系统</h3>
+        <div class="help-section">
+          击败敌方坦克有概率掉落道具（漂浮约 10 秒后消失，临消失前闪烁）：<br>
+          <span class="tag-shield">盾</span> 护盾：获得临时护盾，可抵挡一次伤害。<br>
+          <span class="tag-speed">速</span> 加速：移动速度提升 50%，持续 8 秒。<br>
+          <span class="tag-fire">火</span> 火力：三发散射弹幕，持续 8 秒。<br>
+          <span class="tag-clear">清</span> 清屏：立即清除场上所有敌方子弹。<br>
+          <span class="tag-heal">回</span> 回复：恢复 1 点生命值。
+        </div>
+
+        <h3>七、战斗反馈</h3>
+        <div class="help-section">
+          敌方坦克头顶以 <strong>3 个不规则墨滴</strong> 显示剩余血量，命中少一滴。<br>
+          击毁敌人会触发 <span style="color:#d4a843">墨晕扩散</span> 与轻微屏幕震动。<br>
+          玩家受伤时画面震动并短暂无敌闪烁。背景音乐《相思 miss you》循环播放。
+        </div>
+
+        <h3>八、小技巧</h3>
+        <div class="help-section">
+          · 贴墙斜射可让子弹绕过掩体打拐角敌人。<br>
+          · 敌人会预判并闪避你的子弹，尝试反弹弹道或近身夹击。<br>
+          · 友方坦克会自动追击最近敌人，可与之配合夹击。<br>
+          · 出生护盾时间内是抢占有利位置的好时机。
+        </div>
+
+        <button class="btn btn-gold" id="helpCloseBtn">知道了</button>
+      </div>
+    </div>
+
+    <!-- 皮肤选择面板 -->
+    <div id="skinOverlay">
+      <div class="skin-panel">
+        <h2>坦克皮肤</h2>
+        <div class="skin-hint">击败对应 Boss 通关后即可解锁神兽皮肤，选择后立即生效</div>
+        <div id="skinList" class="skin-list"></div>
+        <button class="btn btn-gold" id="skinCloseBtn">返回</button>
+      </div>
+    </div>
+
+    <!-- 结算界面 -->
+    <div id="resultOverlay">
+      <h2 id="resultTitle"></h2>
+      <div class="result-stats" id="resultStats"></div>
+      <button class="btn btn-gold" id="nextBtn">下一关</button>
+      <button class="btn" id="retryBtn">重新开始</button>
+      <button class="btn" id="menuBtn">返回菜单</button>
+    </div>
+
+    <!-- 移动端控制 -->
+    <div id="mobileControls">
+      <div id="joystick"><div id="joystickKnob"></div></div>
+      <button id="fireBtn">射击</button>
+    </div>
+  </div>
+
+  <!-- 脚本加载（按依赖顺序） -->
+  <script src="js/config.js"></script>
+  <script src="js/game-utils.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/systems.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
